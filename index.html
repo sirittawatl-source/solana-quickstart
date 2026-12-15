@@ -1,99 +1,3 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-<meta charset="utf-8">
-<title>LEO Vault · สิงโตน้อยเก็บเหรียญ</title>
-<meta name="claude:search" content="เกมเก็บเหรียญบน KUB Testnet ตัวละครเป็นตุ๊กตาสิงโตน่ารัก ลากเพื่อเลื่อนสิงโตรับเหรียญทอง หลบเฟืองหนาม เล่น 45 วินาที เชื่อมกระเป๋าและจ่าย 1 tKUB ต่อรอบ">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#fff4e0;--card:#ffffff;--ink:#4a2c12;--mut:#8a6a4a;--pri:#f08a24;--priInk:#ffffff;--line:#f0d9b5;--ok:#2e9d5b}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d130b;--card:#2a1c10;--ink:#ffe9c9;--mut:#c9a67c;--line:#4a3320;--ok:#5fd08a}}
-:root[data-theme="dark"]{--bg:#1d130b;--card:#2a1c10;--ink:#ffe9c9;--mut:#c9a67c;--line:#4a3320;--ok:#5fd08a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans Thai",sans-serif;display:flex;justify-content:center}
-.app{width:100%;max-width:440px;padding:12px}
-h1{font-size:20px;margin:4px 0 8px;display:flex;align-items:center;gap:8px}
-.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px;color:var(--mut)}
-button{font:inherit;border:0;border-radius:14px;padding:12px 16px;background:var(--pri);color:var(--priInk);font-weight:700;cursor:pointer}
-button.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
-button:disabled{opacity:.5}
-.stage{position:relative;border-radius:20px;overflow:hidden;border:3px solid var(--line);background:#ffe8bd}
-canvas{display:block;width:100%;height:auto;touch-action:none}
-.hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font-weight:800;color:#6b3a10;font-size:15px;pointer-events:none}
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(255,244,224,.88);text-align:center;padding:20px;color:#4a2c12}
-.ov[hidden]{display:none}
-.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.row button{flex:1}
-.msg{margin-top:10px;font-size:13px;color:var(--mut);min-height:36px;word-break:break-all}
-.msg a{color:var(--pri)}
-</style>
-</head>
-<body>
-<div class="app">
-  <h1>🦁 LEO Vault <small style="font-weight:400;color:var(--mut);font-size:12px">KUB Testnet</small></h1>
-  <div class="bar"><span id="who">ยังไม่เชื่อมกระเป๋า</span><button class="alt" id="btnConn" style="padding:8px 12px">เชื่อมกระเป๋า</button></div>
-  <div class="stage">
-    <canvas id="c" width="360" height="520"></canvas>
-    <div class="hud"><span id="hCoins">🪙 0</span><span id="hTime">45</span><span id="hPay">0.0 tKUB</span></div>
-    <div class="ov" id="ov">
-      <div style="font-size:54px">🦁</div>
-      <div style="font-size:19px;font-weight:800" id="ovT">สิงโตน้อยเก็บเหรียญ</div>
-      <div style="font-size:14px" id="ovD">ลากนิ้วเพื่อเลื่อนสิงโตรับเหรียญทอง 🪙 (เหรียญละ 0.1 tKUB) และหลบเฟืองหนาม ⚙️ ที่ทำให้เสียเหรียญ</div>
-      <button id="btnStart">เล่นฝึกซ้อม (ฟรี)</button>
-    </div>
-  </div>
-  <div class="row"><button id="btnPaid" class="alt">จ่าย 1 tKUB เข้าเล่นจริง (Testnet)</button><button id="btnClaim" class="alt" disabled>รับรางวัล</button></div>
-  <div class="msg" id="msg">โหมด Testnet ใช้ tKUB ทดสอบ กรุณาเชื่อมกระเป๋าบน KUB Testnet (chain 25925)</div>
-</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
-<script>
-// ====== สัญญา LEO Vault ที่ deploy บน KUB Testnet ======
-const CONTRACT = "0x383afb24a443d026388840372b87f45911740cdc";
-const WALLET_ID = "0x7Dede227AAB0195c4DAd6Ee902155f1382d49c6a";
-const ABI = [
- "function startRound() payable returns (uint256)",
- "function finishRound(uint256 id, uint8 coins)",
- "function claim()",
- "function pending(address) view returns (uint256)",
- "event RoundStarted(uint256 indexed id, address indexed player)"
-];
-const FEE = "1.0", MAXC = 15, DUR = 45;
-const CHAIN = {id:25925, hex:"0x6545", name:"KUB Testnet", rpc:"https://rpc-testnet.bitkubchain.io", ex:"https://testnet.kubscan.com"};
-
-const $ = id => document.getElementById(id);
-const cv = $("c"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
-let st = "idle", mode = "free", items = [], coins = 0, tLeft = DUR, lx = W/2, tx = W/2, spawn = 0, last = 0, T = 0, roundId = null, sparkle = [];
-
-// ---------- วาดตุ๊กตาสิงโต ----------
-function circ(x,y,r,f,s){g.beginPath();g.arc(x,y,r,0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=2;g.stroke()}}
-function lion(x,y,t,hurt){
-  const b = Math.sin(t*6)*2, sq = hurt>0 ? 1+Math.sin(hurt*40)*.05 : 1;
-  g.save(); g.translate(x,y+b); g.scale(sq,1/sq);
-  g.fillStyle="rgba(90,50,10,.18)"; g.beginPath(); g.ellipse(0,52,38,8,0,0,7); g.fill();
-  // หาง
-  g.strokeStyle="#f2b563"; g.lineWidth=7; g.lineCap="round"; g.beginPath(); g.moveTo(26,30); g.quadraticCurveTo(52,28,48,6); g.stroke(); circ(48,4,8,"#d9741f");
-  // ตัว
-  g.fillStyle="#f6c27a"; g.beginPath(); g.ellipse(0,28,28,26,0,0,7); g.fill();
-  g.fillStyle="#fff0d2"; g.beginPath(); g.ellipse(0,32,16,17,0,0,7); g.fill();
-  circ(-18,48,10,"#f6c27a"); circ(18,48,10,"#f6c27a"); circ(-24,28,8,"#f6c27a"); circ(24,28,8,"#f6c27a");
-  circ(-18,50,4,"#ffb3b3"); circ(18,50,4,"#ffb3b3");
-  // แผงคอ
-  for(let i=0;i<12;i++){const a=i/12*6.283;circ(Math.cos(a)*30,-22+Math.sin(a)*30,13,"#e28a2e","#c9701d")}
-  circ(0,-22,30,"#e8963a");
-  // หู
-  circ(-24,-48,9,"#f6c27a","#c9701d"); circ(24,-48,9,"#f6c27a","#c9701d"); circ(-24,-48,4,"#ffb3b3"); circ(24,-48,4,"#ffb3b3");
-  // หน้า
-  circ(0,-18,25,"#ffd89a");
-  g.fillStyle="#fff0d2"; g.beginPath(); g.ellipse(0,-10,13,10,0,0,7); g.fill();
-  const bl = Math.sin(t*1.3)>.97;
-  if(hurt>0){g.strokeStyle="#3a2110";g.lineWidth=3;g.beginPath();g.moveTo(-14,-24);g.lineTo(-6,-20);g.moveTo(-14,-20);g.lineTo(-6,-24);g.moveTo(14,-24);g.lineTo(6,-20);g.moveTo(14,-20);g.lineTo(6,-24);g.stroke()}
-  else if(bl){g.strokeStyle="#3a2110";g.lineWidth=3;g.beginPath();g.moveTo(-14,-22);g.lineTo(-6,-22);g.moveTo(6,-22);g.lineTo(14,-22);g.stroke()}
-  else{circ(-10,-22,5,"#2b160a");circ(10,-22,5,"#2b160a");circ(-8.5,-24,1.8,"#fff");circ(11.5,-24,1.8,"#fff")}
-  circ(-19,-12,5,"rgba(255,120,120,.55)"); circ(19,-12,5,"rgba(255,120,120,.55)");
-  g.fillStyle="#e8607a"; g.beginPath(); g.moveTo(-4,-14); g.lineTo(4,-14); g.lineTo(0,-9); g.closePath(); g.fill();
-  g.strokeStyle="#3a2110"; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(0,-6);
   if(hurt>0){g.moveTo(-5,-3);g.quadraticCurveTo(0,-7,5,-3)}else{g.moveTo(-6,-6);g.quadraticCurveTo(-3,-1,0,-6);g.quadraticCurveTo(3,-1,6,-6)}
   g.stroke();
   // รอยด้ายตุ๊กตา
@@ -126,3 +30,118 @@ function frame(ts){
       if(it.y>H) it.dead=true;
     }
     items = items.filter(i=>!i.dead); upd();
+    if(tLeft<=0){end()}
+  }
+  for(const it of items) it.gr?gear(it.x,it.y,14,it.rot):coin(it.x,it.y,12,T);
+  for(const s of sparkle){s.t-=dt;g.globalAlpha=Math.max(0,s.t/.6);for(let k=0;k<6;k++){const a=k/6*6.28;circ(s.x+Math.cos(a)*(.6-s.t)*60,s.y+Math.sin(a)*(.6-s.t)*60,3,s.c)}g.globalAlpha=1}
+  sparkle = sparkle.filter(s=>s.t>0);
+  lion(lx,H-100,T,hurt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function pos(e){const r=cv.getBoundingClientRect();tx=Math.max(34,Math.min(W-34,(e.clientX-r.left)/r.width*W))}
+cv.addEventListener("pointermove",pos); cv.addEventListener("pointerdown",pos);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")tx=Math.max(34,tx-40);if(e.key==="ArrowRight")tx=Math.min(W-34,tx+40)});
+
+function begin(m){mode=m;reset();st="play";$("ov").hidden=true}
+async function end(){
+  st="over"; const earned=(coins*0.1).toFixed(1);
+  $("ov").hidden=false; $("ovT").textContent="หมดเวลา! ได้ "+coins+" เหรียญ";
+  $("ovD").textContent = mode==="chain" ? "รางวัล "+earned+" tKUB กำลังบันทึกลงสัญญา…" : "โหมดฝึกซ้อม: จะได้ "+earned+" tKUB ถ้าเล่นโหมดจริง";
+  $("btnStart").textContent="เล่นฝึกซ้อมอีกครั้ง";
+  if(mode==="chain") await finish();
+}
+
+// ---------- กระเป๋าและสัญญา ----------
+let eip, signer, addr, prov, connecting = false;
+function say(h){$("msg").innerHTML=h}
+function discover(){
+  const injected=window.ethereum;
+  if(injected?.providers?.length) return Promise.resolve(injected.providers.find(p=>p.isMetaMask)||injected.providers[0]);
+  if(injected) return Promise.resolve(injected);
+  return new Promise(res=>{const found=[];const h=e=>{const d=e.detail;if(d?.provider)found.push({rdns:d.info?.rdns,provider:d.provider})};
+    addEventListener("eip6963:announceProvider",h);dispatchEvent(new Event("eip6963:requestProvider"));
+    setTimeout(()=>{removeEventListener("eip6963:announceProvider",h);const p=found.find(x=>x.rdns==="io.metamask")||found.find(x=>x.rdns==="com.kubwallet")||found[0];res(p?.provider||null)},600)
+  })
+}
+async function connect(requestAccess=true){
+  if(connecting) return false;
+  if(signer && addr) return true;
+  connecting = true;
+  if(requestAccess){$("btnConn").disabled = true;$("btnConn").textContent = "กำลังเชื่อม…"}
+  try{
+    eip = await discover();
+    if(!eip){say("ไม่พบ wallet ใน Chrome กรุณาติดตั้งและปลดล็อก MetaMask แล้วรีโหลดหน้าเกม");return false}
+    const accounts=await eip.request({method:requestAccess?"eth_requestAccounts":"eth_accounts"});
+    if(!accounts.length){if(requestAccess)say("MetaMask ยังไม่ส่งบัญชีมา กรุณาปลดล็อก MetaMask แล้วลองอีกครั้ง");return false}
+    if(parseInt(await eip.request({method:"eth_chainId"}),16)!==CHAIN.id){
+      if(!requestAccess){say("พบกระเป๋าแล้ว กรุณาเลือกเครือข่าย KUB Testnet ใน MetaMask");return false}
+      try{await eip.request({method:"wallet_switchEthereumChain",params:[{chainId:CHAIN.hex}]})}
+      catch(e){if(e.code===4902)await eip.request({method:"wallet_addEthereumChain",params:[{chainId:CHAIN.hex,chainName:CHAIN.name,nativeCurrency:{name:"tKUB",symbol:"tKUB",decimals:18},rpcUrls:[CHAIN.rpc],blockExplorerUrls:[CHAIN.ex]}]});else throw e}
+    }
+    prov = new ethers.BrowserProvider(eip);
+    const connectedSigner = await prov.getSigner();
+    const connectedAddr = await connectedSigner.getAddress();
+    if(connectedAddr.toLowerCase() !== WALLET_ID.toLowerCase()){
+      signer = null; addr = null;
+      throw Object.assign(new Error("WALLET_MISMATCH"), {code:"WALLET_MISMATCH"});
+    }
+    signer = connectedSigner; addr = connectedAddr;
+    $("who").textContent = addr.slice(0,6)+"…"+addr.slice(-4); $("btnConn").textContent="เชื่อมแล้ว";
+    if(eip.on){
+      eip.on("accountsChanged", accounts=>{
+        if(!accounts||!accounts.length){signer=null;addr=null;$("who").textContent="ยังไม่เชื่อมกระเป๋า";$("btnConn").textContent="เชื่อมกระเป๋า";return}
+        if(accounts[0].toLowerCase()!==WALLET_ID.toLowerCase()){
+          signer=null; addr=null; $("who").textContent="เลือกบัญชีที่ผูกไว้"; $("btnConn").textContent="เชื่อมกระเป๋า";
+          say("กรุณาเลือกบัญชี MetaMask ที่ลงท้ายด้วย "+WALLET_ID.slice(-6)); return;
+        }
+        addr=accounts[0]; prov=new ethers.BrowserProvider(eip); prov.getSigner().then(s=>{signer=s});
+        $("who").textContent=addr.slice(0,6)+"…"+addr.slice(-4);
+      });
+      eip.on("chainChanged",()=>window.location.reload());
+    }
+    return true;
+  }catch(e){
+    const detail = e.shortMessage || e.message || "";
+    if(e.code==="WALLET_MISMATCH")say("บัญชีที่เปิดอยู่ไม่ตรงกับบัญชีที่ผูกไว้ กรุณาเลือก "+WALLET_ID.slice(0,6)+"…"+WALLET_ID.slice(-4)+" ใน MetaMask");
+    else if(requestAccess)say(e.code===4001 ? "ยกเลิกการเชื่อมต่อ" : detail.includes("wallet_requestPermissions") ? "มีคำขอเชื่อมค้างอยู่ กรุณาเปิด MetaMask เพื่ออนุมัติหรือปฏิเสธคำขอเดิมก่อน แล้วค่อยลองใหม่" : "เชื่อมต่อไม่สำเร็จ: "+detail);
+    return false;
+  }finally{
+    connecting = false;
+    if(requestAccess){$("btnConn").disabled = false;$("btnConn").textContent = addr ? "เชื่อมแล้ว" : "เชื่อมกระเป๋า"}
+  }
+}
+async function gas(){const f=await prov.getFeeData();return {type:0,gasPrice:f.gasPrice}} // legacy tx, อ่านราคาจากเชน
+function link(h){return '<a target="_blank" rel="noopener" href="'+CHAIN.ex+'/tx/'+h+'">ดูธุรกรรมบน KubScan</a>'}
+async function paid(){
+  if(!CONTRACT){say("ยังไม่ได้ตั้งค่า address สัญญา (ค่า CONTRACT ในโค้ด) ตอนนี้เล่นฝึกซ้อมได้ก่อน");return}
+  if(!signer && !(await connect())) return;
+  try{
+    say("กรุณายืนยันการจ่าย "+FEE+" tKUB ในกระเป๋า…");
+    const c = new ethers.Contract(CONTRACT,ABI,signer);
+    const tx = await c.startRound({value:ethers.parseEther(FEE),...(await gas())});
+    const rc = await tx.wait();
+    for(const l of rc.logs){try{const p=c.interface.parseLog(l);if(p&&p.name==="RoundStarted"){roundId=p.args.id}}catch{}}
+    say("เริ่มรอบ #"+roundId+" · "+link(tx.hash)); begin("chain");
+  }catch(e){say(e.code===4001||e.code==="ACTION_REJECTED"?"ยกเลิกการจ่ายเงิน":"จ่ายไม่สำเร็จ: "+(e.shortMessage||e.message))}
+}
+async function finish(){
+  try{
+    const c = new ethers.Contract(CONTRACT,ABI,signer);
+    const tx = await c.finishRound(roundId,coins,await gas()); await tx.wait();
+    $("ovD").textContent="บันทึกแล้ว! กดปุ่ม “รับรางวัล” ด้านล่างเพื่อถอน "+(coins*0.1).toFixed(1)+" tKUB";
+    $("btnClaim").disabled=false; say("บันทึกผลแล้ว · "+link(tx.hash));
+  }catch(e){$("ovD").textContent="บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้ง";say("ผิดพลาด: "+(e.shortMessage||e.message))}
+}
+async function claim(){
+  try{const c=new ethers.Contract(CONTRACT,ABI,signer);const tx=await c.claim(await gas());say("กำลังถอน…");await tx.wait();say("ได้รับรางวัลแล้ว · "+link(tx.hash));$("btnClaim").disabled=true}
+  catch(e){say("ถอนไม่สำเร็จ: "+(e.shortMessage||e.message))}
+}
+$("btnConn").onclick=()=>connect(true); $("btnStart").onclick=()=>begin("free"); $("btnPaid").onclick=paid; $("btnClaim").onclick=claim;
+connect(false);
+</script>
+</body>
+</html>
+
+
