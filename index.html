@@ -51,6 +51,7 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 <script>
 // ====== สัญญา LEO Vault ที่ deploy บน KUB Testnet ======
 const CONTRACT = "0x383afb24a443d026388840372b87f45911740cdc";
+const WALLET_ID = "0x7Dede227AAB0195c4DAd6Ee902155f1382d49c6a";
 const ABI = [
  "function startRound() payable returns (uint256)",
  "function finishRound(uint256 id, uint8 coins)",
@@ -125,4 +126,3 @@ function frame(ts){
       if(it.y>H) it.dead=true;
     }
     items = items.filter(i=>!i.dead); upd();
-    if(tLeft<=0){end()}
