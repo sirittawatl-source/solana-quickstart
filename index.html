@@ -94,3 +94,158 @@ function lion(x,y,t,hurt){
   circ(-19,-12,5,"rgba(255,120,120,.55)"); circ(19,-12,5,"rgba(255,120,120,.55)");
   g.fillStyle="#e8607a"; g.beginPath(); g.moveTo(-4,-14); g.lineTo(4,-14); g.lineTo(0,-9); g.closePath(); g.fill();
   g.strokeStyle="#3a2110"; g.lineWidth=2; g.beginPath(); g.moveTo(0,-9); g.lineTo(0,-6);
+  if(hurt>0){g.moveTo(-5,-3);g.quadraticCurveTo(0,-7,5,-3)}else{g.moveTo(-6,-6);g.quadraticCurveTo(-3,-1,0,-6);g.quadraticCurveTo(3,-1,6,-6)}
+  g.stroke();
+  // รอยด้ายตุ๊กตา
+  g.strokeStyle="rgba(120,70,20,.45)"; g.lineWidth=1.5; g.setLineDash([3,3]); g.beginPath(); g.arc(0,-18,22,2.4,5.4); g.stroke(); g.setLineDash([]);
+  g.restore();
+}
+function coin(x,y,r,t){const w=Math.abs(Math.cos(t*4+x));circ(x,y,r,"#e0a516");g.fillStyle="#ffd83a";g.beginPath();g.ellipse(x,y,Math.max(2,r*(.35+.65*w)),r-2,0,0,7);g.fill();g.fillStyle="#b8820c";g.font="bold "+r+"px sans-serif";g.textAlign="center";g.fillText("K",x,y+r*.35)}
+function gear(x,y,r,rot){g.save();g.translate(x,y);g.rotate(rot);g.fillStyle="#7a7f8a";for(let i=0;i<8;i++){g.rotate(.785);g.fillRect(-4,-r-4,8,10)}circ(0,0,r,"#98a0ad","#5b606b");circ(0,0,r*.38,"#f4f0e8");g.restore()}
+
+// ---------- ลูปเกม ----------
+function reset(){items=[];coins=0;tLeft=DUR;spawn=0;sparkle=[];lx=tx=W/2;hurt=0;upd()}
+let hurt = 0;
+function upd(){$("hCoins").textContent="🪙 "+coins;$("hTime").textContent=Math.ceil(tLeft);$("hPay").textContent=(coins*0.1).toFixed(1)+" tKUB"}
+function frame(ts){
+  const dt = Math.min(.05,(ts-last)/1000||0); last = ts; T += dt;
+  g.clearRect(0,0,W,H);
+  const sky = g.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#ffe9b8"); sky.addColorStop(1,"#ffc98a"); g.fillStyle=sky; g.fillRect(0,0,W,H);
+  g.fillStyle="#f3a95a"; g.fillRect(0,H-46,W,46); g.fillStyle="#e8944a"; g.fillRect(0,H-46,W,6);
+  if(st==="play"){
+    tLeft -= dt; spawn -= dt; hurt = Math.max(0,hurt-dt);
+    if(spawn<=0){spawn=Math.max(.28,.6-(DUR-tLeft)*.006); const gr=Math.random()<.24; items.push({x:24+Math.random()*(W-48),y:-20,v:(gr?150:120)+Math.random()*70+(DUR-tLeft)*2,gr,rot:0})}
+    lx += (tx-lx)*Math.min(1,dt*14);
+    for(const it of items){it.y+=it.v*dt;it.rot+=dt*4;
+      if(Math.abs(it.x-lx)<34 && it.y>H-190 && it.y<H-60){
+        it.dead=true;
+        if(it.gr){coins=Math.max(0,coins-1);hurt=.5;sparkle.push({x:it.x,y:it.y,t:.6,c:"#8a8f9a"})}
+        else if(coins<MAXC){coins++;sparkle.push({x:it.x,y:it.y,t:.6,c:"#ffd83a"})}
+        upd();
+      }
+      if(it.y>H) it.dead=true;
+    }
+    items = items.filter(i=>!i.dead); upd();
+    if(tLeft<=0){end()}
+  }
+  for(const it of items) it.gr?gear(it.x,it.y,14,it.rot):coin(it.x,it.y,12,T);
+  for(const s of sparkle){s.t-=dt;g.globalAlpha=Math.max(0,s.t/.6);for(let k=0;k<6;k++){const a=k/6*6.28;circ(s.x+Math.cos(a)*(.6-s.t)*60,s.y+Math.sin(a)*(.6-s.t)*60,3,s.c)}g.globalAlpha=1}
+  sparkle = sparkle.filter(s=>s.t>0);
+  lion(lx,H-100,T,hurt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function pos(e){const r=cv.getBoundingClientRect();tx=Math.max(34,Math.min(W-34,(e.clientX-r.left)/r.width*W))}
+cv.addEventListener("pointermove",pos); cv.addEventListener("pointerdown",pos);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft")tx=Math.max(34,tx-40);if(e.key==="ArrowRight")tx=Math.min(W-34,tx+40)});
+
+function begin(m){mode=m;reset();st="play";$("ov").hidden=true}
+async function end(){
+  st="over"; const earned=(coins*0.1).toFixed(1);
+  $("ov").hidden=false; $("ovT").textContent="หมดเวลา! ได้ "+coins+" เหรียญ";
+  $("ovD").textContent = mode==="chain" ? "รางวัล "+earned+" tKUB กำลังบันทึกลงสัญญา…" : "โหมดฝึกซ้อม: จะได้ "+earned+" tKUB ถ้าเล่นโหมดจริง";
+  $("btnStart").textContent="เล่นฝึกซ้อมอีกครั้ง";
+  if(mode==="chain") await finish();
+}
+
+// ---------- กระเป๋าและสัญญา ----------
+let eip, signer, addr, prov, connecting = false, autoConnecting = false, manualConnectQueued = false;
+function say(h){$("msg").innerHTML=h}
+function discover(){
+  const injected=window.ethereum;
+  if(injected?.providers?.length) return Promise.resolve(injected.providers.find(p=>p.isMetaMask)||injected.providers[0]);
+  if(injected) return Promise.resolve(injected);
+  return new Promise(res=>{const found=[];const h=e=>{const d=e.detail;if(d?.provider)found.push({rdns:d.info?.rdns,provider:d.provider})};
+    addEventListener("eip6963:announceProvider",h);dispatchEvent(new Event("eip6963:requestProvider"));
+    setTimeout(()=>{removeEventListener("eip6963:announceProvider",h);const p=found.find(x=>x.rdns==="io.metamask")||found.find(x=>x.rdns==="com.kubwallet")||found[0];res(p?.provider||null)},600)
+  })
+}
+async function connect(requestAccess=true){
+  if(connecting){if(requestAccess && autoConnecting){manualConnectQueued=true;say("กำลังตรวจหากระเป๋าอยู่ กำลังส่งคำขอเชื่อมต่อให้…")}return false}
+  if(signer && addr) return true;
+  connecting = true;
+  autoConnecting = !requestAccess;
+  if(requestAccess){$("btnConn").disabled = true;$("btnConn").textContent = "กำลังเชื่อม…"}
+  try{
+    eip = await discover();
+    if(!eip){say("ไม่พบ wallet ใน Chrome กรุณาติดตั้งและปลดล็อก MetaMask แล้วรีโหลดหน้าเกม");return false}
+    const accounts=await eip.request({method:requestAccess?"eth_requestAccounts":"eth_accounts"});
+    if(!accounts.length){if(requestAccess)say("MetaMask ยังไม่ส่งบัญชีมา กรุณาปลดล็อก MetaMask แล้วลองอีกครั้ง");return false}
+    if(parseInt(await eip.request({method:"eth_chainId"}),16)!==CHAIN.id){
+      if(!requestAccess){say("พบกระเป๋าแล้ว กรุณาเลือกเครือข่าย KUB Testnet ใน MetaMask");return false}
+      try{await eip.request({method:"wallet_switchEthereumChain",params:[{chainId:CHAIN.hex}]})}
+      catch(e){if(e.code===4902)await eip.request({method:"wallet_addEthereumChain",params:[{chainId:CHAIN.hex,chainName:CHAIN.name,nativeCurrency:{name:"tKUB",symbol:"tKUB",decimals:18},rpcUrls:[CHAIN.rpc],blockExplorerUrls:[CHAIN.ex]}]});else throw e}
+    }
+    prov = new ethers.BrowserProvider(eip);
+    const connectedSigner = await prov.getSigner();
+    const connectedAddr = await connectedSigner.getAddress();
+    if(connectedAddr.toLowerCase() !== WALLET_ID.toLowerCase()){
+      signer = null; addr = null;
+      throw Object.assign(new Error("WALLET_MISMATCH"), {code:"WALLET_MISMATCH"});
+    }
+    signer = connectedSigner; addr = connectedAddr;
+    $("who").textContent = addr.slice(0,6)+"…"+addr.slice(-4); $("btnConn").textContent="เชื่อมแล้ว";
+    if(eip.on){
+      eip.on("accountsChanged", accounts=>{
+        if(!accounts||!accounts.length){signer=null;addr=null;$("who").textContent="ยังไม่เชื่อมกระเป๋า";$("btnConn").textContent="เชื่อมกระเป๋า";return}
+        if(accounts[0].toLowerCase()!==WALLET_ID.toLowerCase()){
+          signer=null; addr=null; $("who").textContent="เลือกบัญชีที่ผูกไว้"; $("btnConn").textContent="เชื่อมกระเป๋า";
+          say("กรุณาเลือกบัญชี MetaMask ที่ลงท้ายด้วย "+WALLET_ID.slice(-6)); return;
+        }
+        addr=accounts[0]; prov=new ethers.BrowserProvider(eip); prov.getSigner().then(s=>{signer=s});
+        $("who").textContent=addr.slice(0,6)+"…"+addr.slice(-4);
+      });
+      eip.on("chainChanged",()=>window.location.reload());
+    }
+    return true;
+  }catch(e){
+    const detail = e.shortMessage || e.message || "";
+    if(e.code==="WALLET_MISMATCH")say("บัญชีที่เปิดอยู่ไม่ตรงกับบัญชีที่ผูกไว้ กรุณาเลือก "+WALLET_ID.slice(0,6)+"…"+WALLET_ID.slice(-4)+" ใน MetaMask");
+    else if(requestAccess)say(e.code===4001 ? "ยกเลิกการเชื่อมต่อ" : detail.includes("wallet_requestPermissions") ? "มีคำขอเชื่อมค้างอยู่ กรุณาเปิด MetaMask เพื่ออนุมัติหรือปฏิเสธคำขอเดิมก่อน แล้วค่อยลองใหม่" : "เชื่อมต่อไม่สำเร็จ: "+detail);
+    return false;
+  }finally{
+    connecting = false;
+    autoConnecting = false;
+    if(requestAccess){$("btnConn").disabled = false;$("btnConn").textContent = addr ? "เชื่อมแล้ว" : "เชื่อมกระเป๋า"}
+    if(manualConnectQueued){manualConnectQueued=false;setTimeout(()=>connect(true),0)}
+  }
+}
+async function gas(){const f=await prov.getFeeData();return {type:0,gasPrice:f.gasPrice}} // legacy tx, อ่านราคาจากเชน
+function link(h){return '<a target="_blank" rel="noopener" href="'+CHAIN.ex+'/tx/'+h+'">ดูธุรกรรมบน KubScan</a>'}
+async function connectForPayment(){
+  while(connecting && autoConnecting) await new Promise(resolve=>setTimeout(resolve,40));
+  return !!(signer && addr) || await connect(true);
+}
+async function paid(){
+  if(!CONTRACT){say("ยังไม่ได้ตั้งค่า address สัญญา (ค่า CONTRACT ในโค้ด) ตอนนี้เล่นฝึกซ้อมได้ก่อน");return}
+  if(!signer)say("กำลังเชื่อมกระเป๋าเพื่อเริ่มเกม…");
+  if(!(await connectForPayment())) return;
+  try{
+    say("กรุณายืนยันการจ่าย "+FEE+" tKUB ในกระเป๋า…");
+    const c = new ethers.Contract(CONTRACT,ABI,signer);
+    const tx = await c.startRound({value:ethers.parseEther(FEE),...(await gas())});
+    const rc = await tx.wait();
+    for(const l of rc.logs){try{const p=c.interface.parseLog(l);if(p&&p.name==="RoundStarted"){roundId=p.args.id}}catch{}}
+    say("เริ่มรอบ #"+roundId+" · "+link(tx.hash)); begin("chain");
+  }catch(e){say(e.code===4001||e.code==="ACTION_REJECTED"?"ยกเลิกการจ่ายเงิน":"จ่ายไม่สำเร็จ: "+(e.shortMessage||e.message))}
+}
+async function finish(){
+  try{
+    const c = new ethers.Contract(CONTRACT,ABI,signer);
+    const tx = await c.finishRound(roundId,coins,await gas()); await tx.wait();
+    $("ovD").textContent="บันทึกแล้ว! กดปุ่ม “รับรางวัล” ด้านล่างเพื่อถอน "+(coins*0.1).toFixed(1)+" tKUB";
+    $("btnClaim").disabled=false; say("บันทึกผลแล้ว · "+link(tx.hash));
+  }catch(e){$("ovD").textContent="บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้ง";say("ผิดพลาด: "+(e.shortMessage||e.message))}
+}
+async function claim(){
+  try{const c=new ethers.Contract(CONTRACT,ABI,signer);const tx=await c.claim(await gas());say("กำลังถอน…");await tx.wait();say("ได้รับรางวัลแล้ว · "+link(tx.hash));$("btnClaim").disabled=true}
+  catch(e){say("ถอนไม่สำเร็จ: "+(e.shortMessage||e.message))}
+}
+$("btnConn").onclick=()=>connect(true); $("btnStart").onclick=()=>begin("free"); $("btnPaid").onclick=paid; $("btnClaim").onclick=claim;
+connect(false);
+</script>
+</body>
+</html>
+
+
