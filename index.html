@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LEO Vault · สิงโตน้อยเก็บเหรียญ</title>
-<meta name="claude:search" content="เกมเก็บเหรียญบน KUB Chain ตัวละครเป็นตุ๊กตาสิงโตน่ารัก ลากเพื่อเลื่อนสิงโตรับเหรียญทอง หลบเฟืองหนาม เล่น 45 วินาที ต่อกระเป๋าและจ่าย 1 KUB ต่อรอบได้ สีส้มอบอุ่นสไตล์ตุ๊กตา คล้ายเกมเก็บเหรียญอาร์เคด">
+<meta name="claude:search" content="เกมเก็บเหรียญบน KUB Testnet ตัวละครเป็นตุ๊กตาสิงโตน่ารัก ลากเพื่อเลื่อนสิงโตรับเหรียญทอง หลบเฟืองหนาม เล่น 45 วินาที เชื่อมกระเป๋าและจ่าย 1 tKUB ต่อรอบ">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
@@ -32,25 +32,25 @@ canvas{display:block;width:100%;height:auto;touch-action:none}
 </head>
 <body>
 <div class="app">
-  <h1>🦁 LEO Vault <small style="font-weight:400;color:var(--mut);font-size:12px">KUB Chain</small></h1>
+  <h1>🦁 LEO Vault <small style="font-weight:400;color:var(--mut);font-size:12px">KUB Testnet</small></h1>
   <div class="bar"><span id="who">ยังไม่เชื่อมกระเป๋า</span><button class="alt" id="btnConn" style="padding:8px 12px">เชื่อมกระเป๋า</button></div>
   <div class="stage">
     <canvas id="c" width="360" height="520"></canvas>
-    <div class="hud"><span id="hCoins">🪙 0</span><span id="hTime">45</span><span id="hPay">0.0 KUB</span></div>
+    <div class="hud"><span id="hCoins">🪙 0</span><span id="hTime">45</span><span id="hPay">0.0 tKUB</span></div>
     <div class="ov" id="ov">
       <div style="font-size:54px">🦁</div>
       <div style="font-size:19px;font-weight:800" id="ovT">สิงโตน้อยเก็บเหรียญ</div>
-      <div style="font-size:14px" id="ovD">ลากนิ้วเพื่อเลื่อนสิงโตรับเหรียญทอง 🪙 (เหรียญละ 0.1 KUB) และหลบเฟืองหนาม ⚙️ ที่ทำให้เสียเหรียญ</div>
+      <div style="font-size:14px" id="ovD">ลากนิ้วเพื่อเลื่อนสิงโตรับเหรียญทอง 🪙 (เหรียญละ 0.1 tKUB) และหลบเฟืองหนาม ⚙️ ที่ทำให้เสียเหรียญ</div>
       <button id="btnStart">เล่นฝึกซ้อม (ฟรี)</button>
     </div>
   </div>
-  <div class="row"><button id="btnPaid" class="alt">จ่าย 1 KUB เข้าเล่นจริง</button><button id="btnClaim" class="alt" disabled>รับรางวัล</button></div>
-  <div class="msg" id="msg">โหมดฝึกซ้อมไม่ใช้เงินจริง โหมดจริงต้องเชื่อมกระเป๋าบน KUB Mainnet (chain 96)</div>
+  <div class="row"><button id="btnPaid" class="alt">จ่าย 1 tKUB เข้าเล่นจริง (Testnet)</button><button id="btnClaim" class="alt" disabled>รับรางวัล</button></div>
+  <div class="msg" id="msg">โหมด Testnet ใช้ tKUB ทดสอบ กรุณาเชื่อมกระเป๋าบน KUB Testnet (chain 25925)</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
 <script>
-// ====== ตั้งค่าสัญญา: ใส่ address หลัง deploy บน KUB Mainnet ======
-const CONTRACT = ""; // เช่น "0x..." ถ้าว่าง = ปุ่มจ่ายเงินจริงจะแจ้งว่ายังไม่ตั้งค่า
+// ====== สัญญา LEO Vault ที่ deploy บน KUB Testnet ======
+const CONTRACT = "0x383afb24a443d026388840372b87f45911740cdc";
 const ABI = [
  "function startRound() payable returns (uint256)",
  "function finishRound(uint256 id, uint8 coins)",
@@ -59,7 +59,7 @@ const ABI = [
  "event RoundStarted(uint256 indexed id, address indexed player)"
 ];
 const FEE = "1.0", MAXC = 15, DUR = 45;
-const CHAIN = {id:96, hex:"0x60", name:"KUB Mainnet", rpc:"https://rpc.bitkubchain.io", ex:"https://www.kubscan.com"};
+const CHAIN = {id:25925, hex:"0x6545", name:"KUB Testnet", rpc:"https://rpc-testnet.bitkubchain.io", ex:"https://testnet.kubscan.com"};
 
 const $ = id => document.getElementById(id);
 const cv = $("c"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
@@ -105,7 +105,7 @@ function gear(x,y,r,rot){g.save();g.translate(x,y);g.rotate(rot);g.fillStyle="#7
 // ---------- ลูปเกม ----------
 function reset(){items=[];coins=0;tLeft=DUR;spawn=0;sparkle=[];lx=tx=W/2;hurt=0;upd()}
 let hurt = 0;
-function upd(){$("hCoins").textContent="🪙 "+coins;$("hTime").textContent=Math.ceil(tLeft);$("hPay").textContent=(coins*0.1).toFixed(1)+" KUB"}
+function upd(){$("hCoins").textContent="🪙 "+coins;$("hTime").textContent=Math.ceil(tLeft);$("hPay").textContent=(coins*0.1).toFixed(1)+" tKUB"}
 function frame(ts){
   const dt = Math.min(.05,(ts-last)/1000||0); last = ts; T += dt;
   g.clearRect(0,0,W,H);
@@ -126,75 +126,3 @@ function frame(ts){
     }
     items = items.filter(i=>!i.dead); upd();
     if(tLeft<=0){end()}
-  }
-  for(const it of items) it.gr?gear(it.x,it.y,14,it.rot):coin(it.x,it.y,12,T);
-  for(const s of sparkle){s.t-=dt;g.globalAlpha=Math.max(0,s.t/.6);for(let k=0;k<6;k++){const a=k/6*6.28;circ(s.x+Math.cos(a)*(.6-s.t)*60,s.y+Math.sin(a)*(.6-s.t)*60,3,s.c)}g.globalAlpha=1}
-  sparkle = sparkle.filter(s=>s.t>0);
-  lion(lx,H-100,T,hurt);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-function pos(e){const r=cv.getBoundingClientRect();tx=Math.max(34,Math.min(W-34,(e.clientX-r.left)/r.width*W))}
-cv.addEventListener("pointermove",pos); cv.addEventListener("pointerdown",pos);
-addEventListener("keydown",e=>{if(e.key==="ArrowLeft")tx=Math.max(34,tx-40);if(e.key==="ArrowRight")tx=Math.min(W-34,tx+40)});
-
-function begin(m){mode=m;reset();st="play";$("ov").hidden=true}
-async function end(){
-  st="over"; const earned=(coins*0.1).toFixed(1);
-  $("ov").hidden=false; $("ovT").textContent="หมดเวลา! ได้ "+coins+" เหรียญ";
-  $("ovD").textContent = mode==="chain" ? "รางวัล "+earned+" KUB กำลังบันทึกลงสัญญา…" : "โหมดฝึกซ้อม: จะได้ "+earned+" KUB ถ้าเล่นโหมดจริง";
-  $("btnStart").textContent="เล่นฝึกซ้อมอีกครั้ง";
-  if(mode==="chain") await finish();
-}
-
-// ---------- กระเป๋าและสัญญา ----------
-let eip, signer, addr, prov;
-function say(h){$("msg").innerHTML=h}
-function discover(){return new Promise(res=>{let found=null;const h=e=>{const d=e.detail;if(!found||d.info.rdns==="com.kubwallet")found=d.provider};
-  addEventListener("eip6963:announceProvider",h);dispatchEvent(new Event("eip6963:requestProvider"));
-  setTimeout(()=>{removeEventListener("eip6963:announceProvider",h);res(found||window.ethereum||null)},700)})}
-async function connect(){
-  try{
-    eip = eip || await discover();
-    if(!eip){say("ไม่พบกระเป๋า ลองเปิดในเบราว์เซอร์ของ KUB Wallet หรือติดตั้ง MetaMask");return false}
-    await eip.request({method:"eth_requestAccounts"});
-    if(parseInt(await eip.request({method:"eth_chainId"}),16)!==CHAIN.id){
-      try{await eip.request({method:"wallet_switchEthereumChain",params:[{chainId:CHAIN.hex}]})}
-      catch(e){if(e.code===4902)await eip.request({method:"wallet_addEthereumChain",params:[{chainId:CHAIN.hex,chainName:CHAIN.name,nativeCurrency:{name:"KUB",symbol:"KUB",decimals:18},rpcUrls:[CHAIN.rpc],blockExplorerUrls:[CHAIN.ex]}]});else throw e}
-    }
-    prov = new ethers.BrowserProvider(eip); signer = await prov.getSigner(); addr = await signer.getAddress();
-    $("who").textContent = addr.slice(0,6)+"…"+addr.slice(-4); $("btnConn").textContent="เชื่อมแล้ว";
-    return true;
-  }catch(e){say(e.code===4001?"ยกเลิกการเชื่อมต่อ":"เชื่อมต่อไม่สำเร็จ: "+(e.shortMessage||e.message));return false}
-}
-async function gas(){const f=await prov.getFeeData();return {type:0,gasPrice:f.gasPrice}} // legacy tx, อ่านราคาจากเชน
-function link(h){return '<a target="_blank" rel="noopener" href="'+CHAIN.ex+'/tx/'+h+'">ดูธุรกรรมบน KubScan</a>'}
-async function paid(){
-  if(!CONTRACT){say("ยังไม่ได้ตั้งค่า address สัญญา (ค่า CONTRACT ในโค้ด) ตอนนี้เล่นฝึกซ้อมได้ก่อน");return}
-  if(!signer && !(await connect())) return;
-  try{
-    say("กรุณายืนยันการจ่าย "+FEE+" KUB ในกระเป๋า…");
-    const c = new ethers.Contract(CONTRACT,ABI,signer);
-    const tx = await c.startRound({value:ethers.parseEther(FEE),...(await gas())});
-    const rc = await tx.wait();
-    for(const l of rc.logs){try{const p=c.interface.parseLog(l);if(p&&p.name==="RoundStarted"){roundId=p.args.id}}catch{}}
-    say("เริ่มรอบ #"+roundId+" · "+link(tx.hash)); begin("chain");
-  }catch(e){say(e.code===4001||e.code==="ACTION_REJECTED"?"ยกเลิกการจ่ายเงิน":"จ่ายไม่สำเร็จ: "+(e.shortMessage||e.message))}
-}
-async function finish(){
-  try{
-    const c = new ethers.Contract(CONTRACT,ABI,signer);
-    const tx = await c.finishRound(roundId,coins,await gas()); await tx.wait();
-    $("ovD").textContent="บันทึกแล้ว! กดปุ่ม “รับรางวัล” ด้านล่างเพื่อถอน "+(coins*0.1).toFixed(1)+" KUB";
-    $("btnClaim").disabled=false; say("บันทึกผลแล้ว · "+link(tx.hash));
-  }catch(e){$("ovD").textContent="บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้ง";say("ผิดพลาด: "+(e.shortMessage||e.message))}
-}
-async function claim(){
-  try{const c=new ethers.Contract(CONTRACT,ABI,signer);const tx=await c.claim(await gas());say("กำลังถอน…");await tx.wait();say("ได้รับรางวัลแล้ว · "+link(tx.hash));$("btnClaim").disabled=true}
-  catch(e){say("ถอนไม่สำเร็จ: "+(e.shortMessage||e.message))}
-}
-$("btnConn").onclick=connect; $("btnStart").onclick=()=>begin("free"); $("btnPaid").onclick=paid; $("btnClaim").onclick=claim;
-</script>
-</body>
-</html>
